@@ -4015,6 +4015,12 @@
   <data name="MixResult_ThirdWingsDowngradedRandom_Description" xml:space="preserve">
     <value></value>
   </data>
+  <data name="MixResult_DowngradedToZero_Caption" xml:space="preserve">
+    <value>降级到+0</value>
+  </data>
+  <data name="MixResult_DowngradedToZero_Description" xml:space="preserve">
+    <value></value>
+  </data>
   <data name="ModelResourceProvider_TypeCaption" xml:space="preserve">
     <value>模型资源提供器</value>
   </data>
