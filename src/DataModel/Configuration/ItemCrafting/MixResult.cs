@@ -28,4 +28,9 @@ public enum MixResult
     /// The item will be downgraded 2 or 3 levels and its item option will be removed.
     /// </summary>
     ThirdWingsDowngradedRandom = 3,
+
+    /// <summary>
+    /// The item will be downgraded to level 0. Everything else of the item stays as is.
+    /// </summary>
+    DowngradedToZero = 4,
 }

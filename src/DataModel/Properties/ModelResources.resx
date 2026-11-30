@@ -4009,6 +4009,12 @@
   <data name="MixResult_ThirdWingsDowngradedRandom_Description" xml:space="preserve">
     <value></value>
   </data>
+  <data name="MixResult_DowngradedToZero_Caption" xml:space="preserve">
+    <value>Downgraded To Zero</value>
+  </data>
+  <data name="MixResult_DowngradedToZero_Description" xml:space="preserve">
+    <value></value>
+  </data>
   <data name="ModelResourceProvider_TypeCaption" xml:space="preserve">
     <value>Model Resource Provider</value>
   </data>
