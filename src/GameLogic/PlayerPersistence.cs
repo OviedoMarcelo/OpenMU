@@ -95,10 +95,15 @@ internal sealed class PlayerPersistence
 
         // So that a save conflict logged by the persistence layer names the affected player.
         using var owner = SaveOwner.Begin($"{this._player} ({this._player.SessionInfo})");
+        using var watchdog = new SlowOperationWatchdog(this._player.Logger, $"save of {this._player} ({this._player.SessionInfo})", "waiting for the lock of the player");
         return await this.RunExclusiveAsync(
-            () => this._evicted
-                ? ValueTask.FromResult(false)
-                : this._player.PersistenceContext.SaveChangesAsync(cancellationToken),
+            () =>
+            {
+                watchdog.Phase = "saving";
+                return this._evicted
+                    ? ValueTask.FromResult(false)
+                    : this._player.PersistenceContext.SaveChangesAsync(cancellationToken);
+            },
             cancellationToken).ConfigureAwait(false);
     }
 
