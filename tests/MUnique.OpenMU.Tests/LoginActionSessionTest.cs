@@ -98,6 +98,53 @@ public class LoginActionSessionTest
     }
 
     /// <summary>
+    /// An evicted session, whose teardown got stuck, gives the account free at once, and doesn't save anymore,
+    /// so that it can't overwrite the progress of the next session.
+    /// </summary>
+    [Test]
+    public async ValueTask EvictedSessionReleasesAccountAndDoesntSaveAsync()
+    {
+        var first = await this.LoginAsync().ConfigureAwait(false);
+        await first.PlayerState.TryAdvanceToAsync(PlayerState.Disconnected).ConfigureAwait(false);
+
+        await first.EvictAsync().ConfigureAwait(false);
+
+        Assert.That(first.IsEvicted, Is.True);
+        Assert.That(this._gameContext.AccountSessions.GetOwner(LoginName), Is.Null);
+        Assert.That(await first.SaveProgressAsync().ConfigureAwait(false), Is.False);
+
+        var second = await this.LoginAsync().ConfigureAwait(false);
+        Assert.That(second.Account, Is.Not.Null);
+        Assert.That(this._gameContext.AccountSessions.GetOwner(LoginName), Is.SameAs(second));
+    }
+
+    /// <summary>
+    /// A login while the previous session is stuck in its teardown evicts it after the waiting time, instead of
+    /// keeping the account out of the game until a restart. It takes the whole waiting time of the login.
+    /// </summary>
+    [Test]
+    public async ValueTask LoginEvictsStuckSessionAsync()
+    {
+        var first = await this.LoginAsync().ConfigureAwait(false);
+        first.HangingTeardown = new TaskCompletionSource();
+        var firstDisconnect = first.DisconnectAsync().AsTask();
+        Assert.That(first.PlayerState.CurrentState, Is.EqualTo(PlayerState.Disconnected));
+        Assert.That(firstDisconnect.IsCompleted, Is.False, "The teardown of the first session must hang.");
+
+        var second = await this.LoginAsync().ConfigureAwait(false);
+
+        Assert.That(first.IsEvicted, Is.True);
+        Assert.That(second.Account, Is.Not.Null);
+        Assert.That(this._gameContext.AccountSessions.GetOwner(LoginName), Is.SameAs(second));
+
+        // When the stuck teardown finishes later, it neither saves nor takes the account away from the new session.
+        first.HangingTeardown.SetResult();
+        await firstDisconnect.ConfigureAwait(false);
+        Assert.That(await first.SaveProgressAsync().ConfigureAwait(false), Is.False);
+        Assert.That(this._gameContext.AccountSessions.GetOwner(LoginName), Is.SameAs(second));
+    }
+
+    /// <summary>
     /// After the previous session disconnected completely, the account can be logged in again.
     /// </summary>
     [Test]
@@ -184,7 +231,22 @@ public class LoginActionSessionTest
 
         public IShowLoginResultPlugIn LoginResultPlugIn => this._viewPlugIns.GetPlugIn<IShowLoginResultPlugIn>();
 
+        /// <summary>
+        /// Gets or sets a task which the teardown waits for, like a teardown which got stuck on a lock.
+        /// </summary>
+        public TaskCompletionSource? HangingTeardown { get; set; }
+
         protected override ICustomPlugInContainer<IViewPlugIn> CreateViewPlugInContainer() => this._viewPlugIns;
+
+        protected override async ValueTask InternalDisconnectAsync()
+        {
+            if (this.HangingTeardown is { } hang)
+            {
+                await hang.Task.ConfigureAwait(false);
+            }
+
+            await base.InternalDisconnectAsync().ConfigureAwait(false);
+        }
     }
 
     private sealed class RecordingViewPlugInContainer : ICustomPlugInContainer<IViewPlugIn>

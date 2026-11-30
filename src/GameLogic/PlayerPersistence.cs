@@ -43,6 +43,8 @@ internal sealed class PlayerPersistence
     /// </summary>
     private readonly AsyncLocal<bool> _lockHeld = new();
 
+    private volatile bool _evicted;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="PlayerPersistence"/> class.
     /// </summary>
@@ -50,6 +52,33 @@ internal sealed class PlayerPersistence
     public PlayerPersistence(Player player)
     {
         this._player = player;
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether the player was evicted, see <see cref="MarkEvictedAsync"/>.
+    /// </summary>
+    public bool IsEvicted => this._evicted;
+
+    /// <summary>
+    /// Marks the player as evicted: it doesn't save anymore. The mark is set while holding the persistence lock,
+    /// if it can be taken in time, so that no save of the player is running anymore when this returns.
+    /// </summary>
+    /// <param name="timeout">The maximum time to wait for the lock.</param>
+    /// <returns><c>true</c>, if the lock was taken; <c>false</c>, if a save or an action of the player may still be running.</returns>
+    public async ValueTask<bool> MarkEvictedAsync(TimeSpan timeout)
+    {
+        using var cancellation = new CancellationTokenSource(timeout);
+        try
+        {
+            using var l = await this._lock.LockAsync(cancellation.Token).ConfigureAwait(false);
+            this._evicted = true;
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            this._evicted = true;
+            return false;
+        }
     }
 
     /// <summary>
@@ -67,7 +96,9 @@ internal sealed class PlayerPersistence
         // So that a save conflict logged by the persistence layer names the affected player.
         using var owner = SaveOwner.Begin($"{this._player} ({this._player.SessionInfo})");
         return await this.RunExclusiveAsync(
-            () => this._player.PersistenceContext.SaveChangesAsync(cancellationToken),
+            () => this._evicted
+                ? ValueTask.FromResult(false)
+                : this._player.PersistenceContext.SaveChangesAsync(cancellationToken),
             cancellationToken).ConfigureAwait(false);
     }
 

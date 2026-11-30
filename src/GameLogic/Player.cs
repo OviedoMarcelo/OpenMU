@@ -56,6 +56,11 @@ public class Player : AsyncDisposable, IBucketMapObserver, IAttackable, IAttacke
     /// </summary>
     private static readonly TimeSpan HeroStateDuration = TimeSpan.FromHours(1);
 
+    /// <summary>
+    /// The maximum time of each step of <see cref="EvictAsync"/>.
+    /// </summary>
+    private static readonly TimeSpan EvictionStepTimeout = TimeSpan.FromSeconds(5);
+
     private static int _lastSessionId;
 
     private readonly PlayerExperience _experience;
@@ -84,6 +89,8 @@ public class Player : AsyncDisposable, IBucketMapObserver, IAttackable, IAttacke
     private CancellationTokenSource? _respawnAfterDeathCts;
 
     private Character? _selectedCharacter;
+
+    private int _evictionStarted;
 
     private ICustomPlugInContainer<IViewPlugIn>? _viewPlugIns;
 
@@ -210,6 +217,13 @@ public class Player : AsyncDisposable, IBucketMapObserver, IAttackable, IAttacke
 
     /// <inheritdoc />
     public bool IsTemplatePlayer => this.Account?.IsTemplate is true;
+
+    /// <summary>
+    /// Gets a value indicating whether this player was forced out of the game by <see cref="EvictAsync"/>.
+    /// An evicted player doesn't save anymore, so that its stuck session can't overwrite the progress
+    /// of a newer session of the same account.
+    /// </summary>
+    public bool IsEvicted => this._persistence.IsEvicted;
 
     /// <summary>
     /// Gets the culture setting of the player.
@@ -1078,6 +1092,41 @@ public class Player : AsyncDisposable, IBucketMapObserver, IAttackable, IAttacke
         }
     }
 
+    /// <summary>
+    /// Forces this player out of the game, when its session got stuck and <see cref="DisconnectAsync"/>
+    /// doesn't finish: it releases the account, so that it can log in again, removes the player from
+    /// the game and closes its connection. Each step has a time limit, because the stuck session may
+    /// hold the locks these steps need.
+    /// </summary>
+    /// <remarks>
+    /// The progress which the player didn't save yet is lost. That's on purpose: the stuck session may
+    /// get unstuck later, and if it saved then, it would overwrite the progress of the new session.
+    /// </remarks>
+    public async ValueTask EvictAsync()
+    {
+        if (Interlocked.Exchange(ref this._evictionStarted, 1) == 1)
+        {
+            return;
+        }
+
+        this.Logger.LogWarning(
+            "Evicting account [{Account}], character [{Character}] ({Session}) in state {State}: its session got stuck. Its unsaved progress is dropped.",
+            this.Account?.LoginName,
+            this._selectedCharacter?.Name,
+            this.SessionInfo,
+            this.PlayerState.CurrentState);
+
+        if (!await this._persistence.MarkEvictedAsync(EvictionStepTimeout).ConfigureAwait(false))
+        {
+            // It won't start another save, but one which already started may still finish.
+            this.Logger.LogWarning("Eviction of {Session}: a save or an action of the stuck session is still running.", this.SessionInfo);
+        }
+
+        this.GameContext.AccountSessions?.ReleaseAll(this);
+        await this.RunEvictionStepAsync(() => this.GameContext.RemovePlayerAsync(this), "removing it from the game").ConfigureAwait(false);
+        await this.RunEvictionStepAsync(this.CloseConnectionForEvictionAsync, "closing its connection").ConfigureAwait(false);
+    }
+
     /// <inheritdoc/>
     public async ValueTask AddObserverAsync(IWorldObserver observer)
     {
@@ -1448,12 +1497,38 @@ public class Player : AsyncDisposable, IBucketMapObserver, IAttackable, IAttacke
     }
 
     /// <summary>
+    /// Closes the connection of the player when it's evicted, see <see cref="EvictAsync"/>.
+    /// </summary>
+    /// <returns>The task.</returns>
+    protected virtual ValueTask CloseConnectionForEvictionAsync() => ValueTask.CompletedTask;
+
+    /// <summary>
     /// Creates the view plugin container.
     /// </summary>
     /// <returns>The created view plugin container.</returns>
     protected virtual ICustomPlugInContainer<IViewPlugIn> CreateViewPlugInContainer()
     {
         throw new NotImplementedException("CreateViewPlugInContainer must be overwritten in derived classes.");
+    }
+
+    /// <summary>
+    /// Runs a step of the eviction, see <see cref="EvictAsync"/>. A step which doesn't finish in time is
+    /// left running, so that the next steps still happen.
+    /// </summary>
+    private async ValueTask RunEvictionStepAsync(Func<ValueTask> step, string description)
+    {
+        try
+        {
+            await step().AsTask().WaitAsync(EvictionStepTimeout).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            this.Logger.LogWarning("Eviction of {Session}: {Step} didn't finish within {Timeout}; continuing.", this.SessionInfo, description, EvictionStepTimeout);
+        }
+        catch (Exception ex)
+        {
+            this.Logger.LogError(ex, "Eviction of {Session}: error while {Step}; continuing.", this.SessionInfo, description);
+        }
     }
 
     /// <summary>
