@@ -35,9 +35,16 @@ public class TitleChatCommandPlugIn : ChatCommandPlugInBase<TitleChatCommandArgs
     /// <returns>The plugin; <c>null</c>, if it's not active.</returns>
     internal static AchievementsPlugIn? GetActivePlugIn(Player player)
     {
-        return player.GameContext.PlugInManager.IsPlugInActive(typeof(AchievementsPlugIn).GUID)
-            ? AchievementsPlugIn.GetTrackingPlugIn(player)
-            : null;
+        if (!player.GameContext.PlugInManager.IsPlugInActive(typeof(AchievementsPlugIn).GUID))
+        {
+            return null;
+        }
+
+        // The player is tracked once the achievements handled its entering of the world. Other plugins which handle the
+        // same state change, like the founder title, may run before that; then the active instance is used, which starts
+        // tracking the player itself. Before, the founder title was skipped silently in that case.
+        return AchievementsPlugIn.GetTrackingPlugIn(player)
+               ?? player.GameContext.PlugInManager.GetActivePlugInsOf<IPlayerStateChangedPlugIn>().OfType<AchievementsPlugIn>().FirstOrDefault();
     }
 
     /// <inheritdoc />
