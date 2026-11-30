@@ -118,6 +118,15 @@ public class RemotePlayer : Player, IClientVersionProvider, IHasIpAddress
     }
 
     /// <inheritdoc/>
+    protected override async ValueTask CloseConnectionForEvictionAsync()
+    {
+        if (this.Connection is { Connected: true } connection)
+        {
+            await connection.DisconnectAsync().ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc/>
     protected override async ValueTask DisposeAsyncCore()
     {
         // The teardown above only reaches the connection when the base teardown succeeded - a throw

@@ -30,6 +30,11 @@ using Nito.AsyncEx;
 /// </summary>
 public sealed class GameServer : IGameServer, IDisposable, IAsyncDisposable, IGameServerContextProvider, IConnectionSource
 {
+    /// <summary>
+    /// The maximum time which the disconnection of a player by an admin may take, before the player is evicted.
+    /// </summary>
+    private static readonly TimeSpan DisconnectTimeout = TimeSpan.FromSeconds(10);
+
     private readonly ILogger<GameServer> _logger;
 
     private readonly IGameServerContext _gameContext;
@@ -304,16 +309,22 @@ public sealed class GameServer : IGameServer, IDisposable, IAsyncDisposable, IGa
             return true;
         }
 
+        // The owner of the account is found even when it already left the player list, but its teardown is stuck.
         var players = await this._gameContext.GetPlayersAsync().ConfigureAwait(false);
-        var player = players.FirstOrDefault(p => p.Account?.LoginName == accountName);
-        if (player != null)
+        var player = players.FirstOrDefault(p => string.Equals(p.Account?.LoginName, accountName, StringComparison.OrdinalIgnoreCase))
+                     ?? this._gameContext.AccountSessions.GetOwner(accountName);
+        if (player is null || player.IsTemplatePlayer)
         {
-            await player.ShowLocalizedBlueMessageAsync(nameof(PlayerMessage.DisconnectedByAdmin)).ConfigureAwait(false);
-            await player.DisconnectAsync().ConfigureAwait(false);
-            return true;
+            return false;
         }
 
-        return false;
+        if (!await TryDisconnectInTimeAsync(player).ConfigureAwait(false))
+        {
+            // A stuck session would otherwise stay "connected" and keep the account out of the game until a restart.
+            await player.EvictAsync().ConfigureAwait(false);
+        }
+
+        return true;
     }
 
     /// <inheritdoc />
@@ -489,6 +500,51 @@ public sealed class GameServer : IGameServer, IDisposable, IAsyncDisposable, IGa
         }
     }
 
+    /// <summary>
+    /// Disconnects the player and waits until its teardown, including the last save, is finished.
+    /// </summary>
+    /// <param name="player">The player.</param>
+    /// <returns><c>true</c>, if the player finished its teardown in time; <c>false</c>, if it's stuck.</returns>
+    private static async ValueTask<bool> TryDisconnectInTimeAsync(Player player)
+    {
+        var deadline = DateTime.UtcNow + DisconnectTimeout;
+        var disconnect = Task.Run(async () =>
+        {
+            if (player.PlayerState.CurrentState != PlayerState.Disconnected)
+            {
+                await player.ShowLocalizedBlueMessageAsync(nameof(PlayerMessage.DisconnectedByAdmin)).ConfigureAwait(false);
+            }
+
+            // When the player is already disconnecting, this returns at once, and the loop below waits for its teardown.
+            await player.DisconnectAsync().ConfigureAwait(false);
+        });
+
+        try
+        {
+            await disconnect.WaitAsync(DisconnectTimeout).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            return false;
+        }
+        catch (Exception ex)
+        {
+            player.Logger.LogError(ex, "Error while disconnecting {Session} for the admin.", player.SessionInfo);
+        }
+
+        while (player.PlayerState.CurrentState != PlayerState.Finished)
+        {
+            if (DateTime.UtcNow >= deadline)
+            {
+                return false;
+            }
+
+            await Task.Delay(100).ConfigureAwait(false);
+        }
+
+        return true;
+    }
+
     private async ValueTask RemovePlayerFromGuildAsync(Player player, bool unregisterFromContext = true)
     {
         if (unregisterFromContext && player.GuildStatus?.GuildId is not null)
@@ -514,7 +570,8 @@ public sealed class GameServer : IGameServer, IDisposable, IAsyncDisposable, IGa
 
     private async ValueTask OnPlayerDisconnectedAsync(Player remotePlayer)
     {
-        if (!remotePlayer.IsTemplatePlayer)
+        // An evicted player gave its account away already; logging it off would log off the account's new session.
+        if (!remotePlayer.IsTemplatePlayer && !remotePlayer.IsEvicted)
         {
             await this.SetOfflineAtLoginServerAsync(remotePlayer).ConfigureAwait(false);
         }

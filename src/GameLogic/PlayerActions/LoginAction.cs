@@ -247,6 +247,16 @@ public class LoginAction
             result = await player.GameContext.AccountSessions.ClaimAsync(username, player, PreviousSessionTeardownTimeout).ConfigureAwait(false);
         }
 
+        if (result is AccountClaimResult.TeardownTimedOut
+            && player.GameContext.AccountSessions.GetOwner(username) is { } stuckOwner
+            && stuckOwner != player)
+        {
+            // The previous session started its teardown, but didn't finish it in time: it's stuck. Without this,
+            // the owner couldn't log in again until a restart of the server.
+            await stuckOwner.EvictAsync().ConfigureAwait(false);
+            result = await player.GameContext.AccountSessions.ClaimAsync(username, player, PreviousSessionTeardownTimeout).ConfigureAwait(false);
+        }
+
         if (result is AccountClaimResult.Claimed or AccountClaimResult.Shared)
         {
             return true;
