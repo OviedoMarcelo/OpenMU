@@ -197,7 +197,16 @@ public class RemotePlayer : Player, IClientVersionProvider, IHasIpAddress
                     this.Logger.LogDebug("[C->S] {0}", buffer.ToArray().AsString());
                 }
 
-                await this.RunPersistenceExclusiveAsync(() => this.MainPacketHandler.HandlePacketAsync(this, buffer)).ConfigureAwait(false);
+                // Names the packet which got stuck, or tells that it waits for something else which holds the player's lock.
+                using var watchdog = new SlowOperationWatchdog(
+                    this.Logger,
+                    $"packet {Convert.ToHexString(buffer.Span[..Math.Min(4, buffer.Length)])} of {this.SessionInfo}, character [{this.GetSelectedCharacterName()}]",
+                    "waiting for the lock of the player");
+                await this.RunPersistenceExclusiveAsync(() =>
+                {
+                    watchdog.Phase = "handling the packet";
+                    return this.MainPacketHandler.HandlePacketAsync(this, buffer);
+                }).ConfigureAwait(false);
             }
             finally
             {

@@ -1016,9 +1016,12 @@ public class Player : AsyncDisposable, IBucketMapObserver, IAttackable, IAttacke
     /// </summary>
     public async ValueTask DisconnectAsync()
     {
+        using var watchdog = new SlowOperationWatchdog(this.Logger, $"disconnection of {this.SessionInfo}, account [{this.Account?.LoginName}]", "closing the trade");
         await this.CloseTradeIfNeededAsync().ConfigureAwait(false);
+        watchdog.Phase = "changing the state to disconnected";
         if (await this.PlayerState.TryAdvanceToAsync(GameLogic.PlayerState.Disconnected).ConfigureAwait(false))
         {
+            watchdog.Phase = "leaving the game";
             if (this.Account is { } disconnectingAccount)
             {
                 this.Logger.LogInformation("Account [{Account}] is disconnecting, character [{Character}] ({Session}).", disconnectingAccount.LoginName, this._selectedCharacter?.Name, this.SessionInfo);
@@ -1055,6 +1058,7 @@ public class Player : AsyncDisposable, IBucketMapObserver, IAttackable, IAttacke
                     }
                 }
 
+                watchdog.Phase = "removing the player from the game server";
                 if (this.PlayerDisconnected is { } disconnectedEventHandler)
                 {
                     this.PlayerDisconnected = null;
@@ -1276,22 +1280,29 @@ public class Player : AsyncDisposable, IBucketMapObserver, IAttackable, IAttacke
     /// </summary>
     public async ValueTask RemoveFromGameAsync()
     {
+        using var watchdog = new SlowOperationWatchdog(this.Logger, $"leaving the game of {this.SessionInfo}, character [{this._selectedCharacter?.Name}]", "leaving the party");
         if (this.Party is { } party)
         {
             await party.LeaveTemporarilyAsync(this).ConfigureAwait(false);
         }
 
+        watchdog.Phase = "moving to the next safezone";
         await this.HandleMoveToNextSafezoneAsync().ConfigureAwait(false);
 
+        watchdog.Phase = "removing from the map";
         await this._mapTransitions.RemoveFromCurrentMapAsync().ConfigureAwait(false);
 
+        watchdog.Phase = "restoring the items of the temporary storage";
         await this._storages.RestoreTemporaryStorageItemsAsync().ConfigureAwait(false);
 
         this.OpenedNpc = null;
 
+        watchdog.Phase = "leaving the world (MU Helper, pets, duel)";
         await this.SetSelectedCharacterAsync(null).ConfigureAwait(false);
+        watchdog.Phase = "clearing the magic effects";
         await this.MagicEffectList.ClearAllEffectsAsync().ConfigureAwait(false);
 
+        watchdog.Phase = "saving";
         try
         {
             if (!await this.SaveProgressAsync().ConfigureAwait(false))
