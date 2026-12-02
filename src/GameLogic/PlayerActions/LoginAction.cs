@@ -42,7 +42,18 @@ public class LoginAction
             return;
         }
 
-        var (success, account) = await this.TryEstablishSessionAsync(player, username).ConfigureAwait(false);
+        player.LoginNameInProgress = username;
+        bool success;
+        Account? account;
+        try
+        {
+            (success, account) = await this.TryEstablishSessionAsync(player, username).ConfigureAwait(false);
+        }
+        finally
+        {
+            player.LoginNameInProgress = null;
+        }
+
         if (!success || account is null)
         {
             if (player.Account is null)

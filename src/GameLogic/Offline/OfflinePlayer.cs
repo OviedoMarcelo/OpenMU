@@ -13,7 +13,7 @@ using MUnique.OpenMU.PlugIns;
 /// <summary>
 /// An offline player that continues leveling after the real client disconnects.
 /// </summary>
-public class OfflinePlayer : Player
+public class OfflinePlayer : Player, IHasIpAddress
 {
     /// <summary>
     /// A player who killed this bot this many times gets no (further) revenge: walking back a third
@@ -86,6 +86,12 @@ public class OfflinePlayer : Player
     /// Gets the login name this offline player belongs to.
     /// </summary>
     public string? AccountLoginName => this.Account?.LoginName;
+
+    /// <summary>
+    /// Gets the IP address of the client which started the offline session, so that it still counts for the
+    /// limit of connections per IP address. Bots have none.
+    /// </summary>
+    public string? IpAddress { get; init; }
 
     /// <summary>
     /// Gets the start timestamp of the offline session.

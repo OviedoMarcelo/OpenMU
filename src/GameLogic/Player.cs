@@ -192,6 +192,12 @@ public class Player : AsyncDisposable, IBucketMapObserver, IAttackable, IAttacke
     public int SessionId { get; } = Interlocked.Increment(ref _lastSessionId);
 
     /// <summary>
+    /// Gets or sets the login name of the account which this player is logging in with, while the session is being established.
+    /// The plugins which check the login can't use <see cref="Account"/> yet, because it's set afterwards.
+    /// </summary>
+    internal string? LoginNameInProgress { get; set; }
+
+    /// <summary>
     /// Gets a short description of the session for the log, e.g. "session 42 from 1.2.3.4".
     /// </summary>
     public string SessionInfo => this is IHasIpAddress { IpAddress: { } ipAddress }

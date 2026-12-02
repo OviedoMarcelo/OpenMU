@@ -207,6 +207,9 @@ public sealed class BloodCastleContext : MiniGameContext
     }
 
     /// <inheritdoc />
+    public override int? GetScore(Player player) => this._gameStates.TryGetValue(player.Name, out var state) ? state.Score : null;
+
+    /// <inheritdoc />
     protected override async ValueTask GameEndedAsync(ICollection<Player> finishers)
     {
         await this.UpdateStateForAllAsync(BloodCastleStatus.Ended).ConfigureAwait(false);

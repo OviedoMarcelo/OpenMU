@@ -177,6 +177,47 @@ public class MaximumConnectionsPerIpPlugInTests
         Assert.That(eventArgs.Cancel, Is.False);
     }
 
+    /// <summary>
+    /// Tests that characters in offline leveling count for the limit of their IP address, except the one of the
+    /// account which is logging in, because its offline session ends with the login.
+    /// </summary>
+    [Test]
+    public async ValueTask OfflineLevelingCountsExceptTheAccountLoggingInAsync()
+    {
+        var offlineAccounts = new[] { "first", "second", "third" };
+        foreach (var loginName in offlineAccounts)
+        {
+            var offline = new GameLogic.Offline.OfflinePlayer(this._gameContext)
+            {
+                IpAddress = "127.0.0.1",
+                Account = new Persistence.BasicModel.Account { LoginName = loginName },
+            };
+            await offline.PlayerState.TryAdvanceToAsync(PlayerState.LoginScreen).ConfigureAwait(false);
+            await offline.PlayerState.TryAdvanceToAsync(PlayerState.Authenticated).ConfigureAwait(false);
+            await this._gameContext.AddPlayerAsync(offline).ConfigureAwait(false);
+        }
+
+        var newOffline = new GameLogic.Offline.OfflinePlayer(this._gameContext) { IpAddress = "127.0.0.1" };
+        await newOffline.PlayerState.TryAdvanceToAsync(PlayerState.LoginScreen).ConfigureAwait(false);
+        var newOfflineArgs = new StateMachine.StateChangeEventArgs { NextState = PlayerState.Authenticated };
+        await this._plugin.PlayerStateChangingAsync(newOffline, newOfflineArgs).ConfigureAwait(false);
+        Assert.That(newOfflineArgs.Cancel, Is.False, "An offline session takes over the connection of its player, which was counted already.");
+
+        var otherAccount = new TestPlayer(this._gameContext) { LoginNameInProgress = "fourth" };
+        otherAccount.SetIpAddress("127.0.0.1");
+        await otherAccount.PlayerState.TryAdvanceToAsync(PlayerState.LoginScreen).ConfigureAwait(false);
+        var otherArgs = new StateMachine.StateChangeEventArgs { NextState = PlayerState.Authenticated };
+        await this._plugin.PlayerStateChangingAsync(otherAccount, otherArgs).ConfigureAwait(false);
+        Assert.That(otherArgs.Cancel, Is.True, "Three characters in offline leveling use the limit.");
+
+        var returning = new TestPlayer(this._gameContext) { LoginNameInProgress = "Second" };
+        returning.SetIpAddress("127.0.0.1");
+        await returning.PlayerState.TryAdvanceToAsync(PlayerState.LoginScreen).ConfigureAwait(false);
+        var returningArgs = new StateMachine.StateChangeEventArgs { NextState = PlayerState.Authenticated };
+        await this._plugin.PlayerStateChangingAsync(returning, returningArgs).ConfigureAwait(false);
+        Assert.That(returningArgs.Cancel, Is.False, "The account of an offline character can log in again.");
+    }
+
     private class TestPlayer : Player, IHasIpAddress
     {
         private string? _ipAddress;

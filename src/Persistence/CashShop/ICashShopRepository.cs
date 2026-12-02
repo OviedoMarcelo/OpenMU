@@ -66,6 +66,16 @@ public interface ICashShopRepository
     ValueTask<int> AddPointsToAllAccountsAsync(long amount, string reason, string reference, string? comment = null, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Gets the sum of the points which an account got with a reason since a point in time, e.g. to limit the points per day.
+    /// </summary>
+    /// <param name="accountId">The account id.</param>
+    /// <param name="reason">The reason, e.g. "event".</param>
+    /// <param name="sinceUtc">The point in time (UTC) from which the points are counted.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The sum of the positive amounts.</returns>
+    ValueTask<long> GetPointsAddedSinceAsync(Guid accountId, string reason, DateTime sinceUtc, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Takes the price from the points of the account and puts the item into its storage.
     /// </summary>
     /// <param name="item">The item, with the account id and the price. Its <see cref="CashShopStorageItem.Id"/> is set on success.</param>

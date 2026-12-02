@@ -54,6 +54,9 @@ public sealed class DevilSquareContext : MiniGameContext
     }
 
     /// <inheritdoc />
+    public override int? GetScore(Player player) => this._gameStates.TryGetValue(player.Name, out var state) ? state.Score : null;
+
+    /// <inheritdoc />
     protected override async ValueTask GameEndedAsync(ICollection<Player> finishers)
     {
         var sortedFinishers = finishers

@@ -204,6 +204,9 @@ public sealed class ChaosCastleContext : MiniGameContext
     }
 
     /// <inheritdoc />
+    public override int? GetScore(Player player) => this._gameStates.TryGetValue(player.Name, out var state) ? state.Score : null;
+
+    /// <inheritdoc />
     protected override async ValueTask GameEndedAsync(ICollection<Player> finishers)
     {
         this.Logger.LogDebug("Game ended... Event: {0}, game id {1}", this.Definition.Name, (this._gameContext as IGameServerContext)?.Id ?? 0);
