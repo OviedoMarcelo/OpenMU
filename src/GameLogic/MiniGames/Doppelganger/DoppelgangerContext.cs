@@ -303,6 +303,9 @@ public sealed class DoppelgangerContext : MiniGameContext
     }
 
     /// <inheritdoc />
+    public override bool IsAccomplished => !this.IsDefenseFailed;
+
+    /// <inheritdoc />
     protected override async ValueTask GameEndedAsync(ICollection<Player> finishers)
     {
         this._pathMonsters.Clear();

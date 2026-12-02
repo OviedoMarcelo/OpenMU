@@ -89,6 +89,17 @@ public class InMemoryCashShopRepository : ICashShopRepository
     }
 
     /// <inheritdoc />
+    public ValueTask<long> GetPointsAddedSinceAsync(Guid accountId, string reason, DateTime sinceUtc, CancellationToken cancellationToken = default)
+    {
+        lock (this._lock)
+        {
+            return ValueTask.FromResult(this._transactions
+                .Where(t => t.AccountId == accountId && t.Reason == reason && t.Amount > 0 && t.CreatedAt >= sinceUtc)
+                .Sum(t => t.Amount));
+        }
+    }
+
+    /// <inheritdoc />
     public ValueTask<CashShopPurchaseResult> PurchaseAsync(CashShopStorageItem item, int maximumStorageItems, CancellationToken cancellationToken = default)
     {
         lock (this._lock)

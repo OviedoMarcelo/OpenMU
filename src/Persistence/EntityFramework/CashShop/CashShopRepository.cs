@@ -97,6 +97,19 @@ public sealed class CashShopRepository : ICashShopRepository, IDisposable
     }
 
     /// <inheritdoc />
+    public async ValueTask<long> GetPointsAddedSinceAsync(Guid accountId, string reason, DateTime sinceUtc, CancellationToken cancellationToken = default)
+    {
+        await this.EnsureAvailableStorageAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var context = new CashShopContext();
+        return await context.Transactions
+            .AsNoTracking()
+            .Where(t => t.AccountId == accountId && t.Reason == reason && t.Amount > 0 && t.CreatedAt >= sinceUtc)
+            .SumAsync(t => t.Amount, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
     public async ValueTask<int> AddPointsToAllAccountsAsync(long amount, string reason, string reference, string? comment = null, CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);

@@ -915,6 +915,8 @@ public sealed class BossEncounterContext
         var minimum = this._definition.ParticipationMinimumDamagePercent;
         var players = participants
             .Where(p => (p.Damage > 0 && p.Percent >= minimum) || (p.Healing > 0 && p.HealingPercent >= minimum))
+            .OrderByDescending(p => p.Damage)
+            .ThenByDescending(p => p.Healing)
             .Select(p => p.Player)
             .Where(IsInWorld)
             .Distinct()

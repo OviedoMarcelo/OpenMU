@@ -300,6 +300,10 @@ public sealed class KanturuContext : MiniGameContext
     }
 
     /// <inheritdoc/>
+    /// <remarks>Only a battle in which the Nightmare has been killed; not the visit to the Tower of Refinement afterwards.</remarks>
+    public override bool IsAccomplished => !this.TowerMode && Volatile.Read(ref this._isVictory) != 0;
+
+    /// <inheritdoc/>
     protected override async ValueTask GameEndedAsync(ICollection<Player> finishers)
     {
         var isVictory = Volatile.Read(ref this._isVictory) != 0;

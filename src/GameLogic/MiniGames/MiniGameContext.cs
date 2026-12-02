@@ -256,6 +256,19 @@ public class MiniGameContext : AsyncDisposable, IEventStateProvider
     }
 
     /// <summary>
+    /// Gets a value indicating whether the goal of the event has been accomplished at its end, e.g. Blood Castle with
+    /// a delivered weapon, Kanturu with a killed Nightmare, or Doppelganger without monsters reaching the magic circle.
+    /// </summary>
+    public virtual bool IsAccomplished => this.Winner is not null;
+
+    /// <summary>
+    /// Gets the score of a player in this game.
+    /// </summary>
+    /// <param name="player">The player.</param>
+    /// <returns>The score; <c>null</c>, if the game has no score or the player didn't take part.</returns>
+    public virtual int? GetScore(Player player) => null;
+
+    /// <summary>
     /// Determines whether the player fulfills the required success at the end of the game,
     /// with the same rules as the configured <see cref="MiniGameReward"/>s.
     /// </summary>

@@ -19,6 +19,7 @@ public interface IBossEncounterEndedPlugIn
     /// </summary>
     /// <param name="encounterName">The name of the encounter.</param>
     /// <param name="isDefeated">If set to <c>true</c>, the boss has been defeated; otherwise it retreated or was stopped.</param>
-    /// <param name="participants">The players who took part with at least the minimum share of the damage or the healing, and are still online.</param>
+    /// <param name="participants">The players who took part with at least the minimum share of the damage or the healing, and are still online,
+    /// ordered by their damage to the boss (the highest first) and then by their healing.</param>
     ValueTask BossEncounterEndedAsync(string encounterName, bool isDefeated, IReadOnlyCollection<Player> participants);
 }
