@@ -37,7 +37,7 @@ public sealed class OfflinePlayerManager
             return false;
         }
 
-        var sentinel = new OfflinePlayer(realPlayer.GameContext);
+        var sentinel = new OfflinePlayer(realPlayer.GameContext) { IpAddress = (realPlayer as IHasIpAddress)?.IpAddress };
 
         // Atomically claim the slot to prevent racing during initialization.
         if (!this._activePlayers.TryAdd(loginName, sentinel))

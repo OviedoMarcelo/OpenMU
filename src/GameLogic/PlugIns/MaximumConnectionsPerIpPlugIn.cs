@@ -30,6 +30,12 @@ public class MaximumConnectionsPerIpPlugIn : IPlayerStateChangingPlugIn, ISuppor
             return;
         }
 
+        if (player is Offline.OfflinePlayer)
+        {
+            // An offline session takes over the connection of its player, which was counted already.
+            return;
+        }
+
         var ipAddress = (player as IHasIpAddress)?.IpAddress;
         if (string.IsNullOrEmpty(ipAddress))
         {
@@ -38,11 +44,16 @@ public class MaximumConnectionsPerIpPlugIn : IPlayerStateChangingPlugIn, ISuppor
 
         var config = this.Configuration ?? CreateDefaultConfiguration();
         var players = await player.GameContext.GetPlayersAsync().ConfigureAwait(false);
+        // Characters in offline leveling count, too, except the one of the account which is logging in: its offline
+        // session ends with this login.
         var sameIpCount = players.Count(p =>
             (p as IHasIpAddress)?.IpAddress == ipAddress
             && p != player
             && p.PlayerState.CurrentState != PlayerState.Initial
-            && p.PlayerState.CurrentState != PlayerState.LoginScreen);
+            && p.PlayerState.CurrentState != PlayerState.LoginScreen
+            && !(p is Offline.OfflinePlayer offline
+                 && player.LoginNameInProgress is { } loginName
+                 && string.Equals(offline.AccountLoginName, loginName, StringComparison.OrdinalIgnoreCase)));
 
         if (sameIpCount >= config.MaximumConnectionsPerIp)
         {
