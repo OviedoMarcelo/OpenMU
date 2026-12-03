@@ -39,7 +39,7 @@ public class ApplyEconomyForTheWipePlugIn : UpdatePlugInBase
     /// <summary>
     /// The plug-in description.
     /// </summary>
-    internal const string PlugInDescription = "Experience x20; Founders are the accounts registered before the official launch (2026-12-08, Argentina time) and get their bonus only while their characters show the title; boxes by monster level (61-89, 90-109, 110+) instead of all boxes on all maps, and less often; resets cost 20M zen per reset plus packs of ten Bless from reset 6 (1 pack), 11 (2) and 16 (3); zen per kill x0.15 (the same for players with the MU Helper or offline leveling); jewels drop with 0.15% and each high map has its own jewel; excellent items drop with 0.005%; the Guardiana de Icarus needs 10 resets and has twice the health; a golden invasion every 3 hours; a more expensive MU Helper; the cash shop with four tiers of +9 items per class (replaces its products).";
+    internal const string PlugInDescription = "Experience x20; Founders are the accounts registered before the official launch (2026-12-08, Argentina time) and get their bonus only while their characters show the title; boxes by monster level (61-89, 90-109, 110+) instead of all boxes on all maps, and less often; resets cost 20M zen per reset plus packs of ten Bless from reset 6 (1 pack), 11 (2) and 16 (3); zen per kill x0.15 (the same for players with the MU Helper or offline leveling); jewels drop with 0.075% and each high map has its own jewel; excellent items drop with 0.005%; the Guardiana de Icarus needs 10 resets and has twice the health; a golden invasion every 3 hours; a more expensive MU Helper; the cash shop with four tiers of +9 items per class (replaces its products).";
 
     /// <summary>
     /// The experience rate (and master experience rate).
@@ -59,7 +59,7 @@ public class ApplyEconomyForTheWipePlugIn : UpdatePlugInBase
     /// <summary>
     /// The chance of the common jewels group, which drops the five jewels.
     /// </summary>
-    internal const double CommonJewelChance = 0.0015;
+    internal const double CommonJewelChance = 0.00075;
 
     /// <summary>
     /// The chance of the excellent items.
@@ -266,7 +266,7 @@ public class ApplyEconomyForTheWipePlugIn : UpdatePlugInBase
         if (gameConfiguration.DropItemGroups.FirstOrDefault(g => g.GetId() == jewelGroupId) is { } jewelGroup)
         {
             jewelGroup.Chance = CommonJewelChance;
-            jewelGroup.Description = "The jewels drop item group (0.15 % drop chance)";
+            jewelGroup.Description = "The jewels drop item group (0.075 % drop chance)";
             jewelGroup.PossibleItems.Clear();
             foreach (var jewel in new[] { JewelOfChaos, JewelOfBless, JewelOfSoul, JewelOfLife, JewelOfCreation }.Select(j => FindItem(gameConfiguration, j)).OfType<ItemDefinition>())
             {
