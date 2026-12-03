@@ -145,7 +145,7 @@ internal class EconomyForTheWipeDataTest
     public void JewelsGroupOnlyHasJewels()
     {
         var jewels = this._gameConfiguration.DropItemGroups.Single(g => g.GetId() == JewelsGroupId);
-        Assert.That(jewels.Chance, Is.EqualTo(0.0015));
+        Assert.That(jewels.Chance, Is.EqualTo(0.00075));
         Assert.That(jewels.PossibleItems.Select(i => i.Name.ValueInNeutralLanguage), Is.EquivalentTo(new[] { "Jewel of Chaos", "Jewel of Bless", "Jewel of Soul", "Jewel of Life", "Jewel of Creation" }));
 
         var misc = this._gameConfiguration.DropItemGroups.Single(g => g.GetId() == MiscGroupId);
