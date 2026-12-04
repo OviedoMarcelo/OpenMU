@@ -11,6 +11,7 @@ using MUnique.OpenMU.GameLogic.Attributes;
 using MUnique.OpenMU.GameLogic.PlugIns.Achievements;
 using MUnique.OpenMU.GameLogic.PlugIns.CashShop;
 using MUnique.OpenMU.GameLogic.PlugIns.SeasonPass;
+using MUnique.OpenMU.GameLogic.PlugIns.Vip;
 using MUnique.OpenMU.GameLogic.PlugIns.WeeklyQuests;
 using MUnique.OpenMU.GameServer;
 using MUnique.OpenMU.Interfaces;
@@ -438,6 +439,9 @@ public class WebsiteController : Controller
         }
 
         var state = await repository.LoadSeasonPassAsync(account.GetId(), season.Id).ConfigureAwait(false);
+        var vip = VipPlugIn.GetActivePlugIn(context);
+        var vipEnd = vip is null ? null : await repository.GetVipEndAsync(account.GetId()).ConfigureAwait(false);
+        var isVip = vipEnd > DateTime.UtcNow;
         var cappedLimit = season.GetCappedExperienceLimit(running.ServerTime, configuration.WeeklyCappedExperience);
         return this.Ok(new
         {
@@ -447,7 +451,8 @@ public class WebsiteController : Controller
             season = ToJson(season, running.EndUtc, configuration.PremiumEnabled),
             experience = state.Experience,
             level = season.GetLevel(state.Experience),
-            premium = state.IsPremium && configuration.PremiumEnabled,
+            premium = (state.IsPremium || (isVip && vip!.Configuration?.IncludesSeasonPassPremium is true)) && configuration.PremiumEnabled,
+            vipUntil = isVip ? vipEnd : null,
             claims = state.Claims
                 .Where(c => !c.IsPremium || configuration.PremiumEnabled)
                 .Select(c => new { level = c.Level, premium = c.IsPremium })

@@ -23,6 +23,33 @@ public class InMemoryProgressionRepository : IProgressionRepository
     private readonly ConcurrentDictionary<(Guid CharacterId, short PieceNumber), UnlockedCosmeticPiece> _cosmeticPieces = new();
     private readonly ConcurrentDictionary<(Guid CharacterId, byte ItemSlot), short> _wornCosmeticPieces = new();
     private readonly Dictionary<string, EventClaim> _eventClaims = new();
+    private readonly Dictionary<string, VipPeriod> _vipPeriods = new();
+
+    /// <inheritdoc />
+    public ValueTask<DateTime?> GetVipEndAsync(Guid accountId, CancellationToken cancellationToken = default)
+    {
+        lock (this._vipPeriods)
+        {
+            return ValueTask.FromResult(this.GetVipEnd(accountId));
+        }
+    }
+
+    /// <inheritdoc />
+    public ValueTask<DateTime?> ExtendVipAsync(Guid accountId, TimeSpan duration, string source, DateTime nowUtc, CancellationToken cancellationToken = default)
+    {
+        lock (this._vipPeriods)
+        {
+            if (this._vipPeriods.ContainsKey(source))
+            {
+                return ValueTask.FromResult<DateTime?>(null);
+            }
+
+            var start = this.GetVipEnd(accountId) is { } end && end > nowUtc ? end : nowUtc;
+            var period = new VipPeriod { Source = source, AccountId = accountId, StartsAt = start, EndsAt = start + duration, CreatedAt = nowUtc };
+            this._vipPeriods.Add(source, period);
+            return ValueTask.FromResult<DateTime?>(period.EndsAt);
+        }
+    }
 
     /// <inheritdoc />
     public ValueTask<bool> TryAddEventClaimsAsync(IReadOnlyCollection<EventClaim> claims, CancellationToken cancellationToken = default)
@@ -276,4 +303,9 @@ public class InMemoryProgressionRepository : IProgressionRepository
         ClaimedAt = claim.ClaimedAt,
         CharacterId = claim.CharacterId,
     };
+
+    private DateTime? GetVipEnd(Guid accountId)
+    {
+        return this._vipPeriods.Values.Where(p => p.AccountId == accountId).Select(p => (DateTime?)p.EndsAt).Max();
+    }
 }

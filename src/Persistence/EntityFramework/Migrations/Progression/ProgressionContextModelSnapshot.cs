@@ -220,6 +220,31 @@ namespace MUnique.OpenMU.Persistence.EntityFramework.Migrations.Progression
                     b.ToTable("UnlockedTitle", "progression");
                 });
 
+            modelBuilder.Entity("MUnique.OpenMU.Persistence.Progression.VipPeriod", b =>
+                {
+                    b.Property<string>("Source")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("EndsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("StartsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Source");
+
+                    b.HasIndex("AccountId");
+
+                    b.ToTable("VipPeriod", "progression");
+                });
+
             modelBuilder.Entity("MUnique.OpenMU.Persistence.Progression.WornCosmeticPiece", b =>
                 {
                     b.Property<Guid>("CharacterId")

@@ -68,6 +68,11 @@ public class ProgressionContext : DbContext
     /// </summary>
     public DbSet<EventClaim> EventClaims { get; set; } = null!;
 
+    /// <summary>
+    /// Gets or sets the periods in which the accounts are VIP.
+    /// </summary>
+    public DbSet<VipPeriod> VipPeriods { get; set; } = null!;
+
     /// <inheritdoc />
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -145,6 +150,13 @@ public class ProgressionContext : DbContext
             entity.ToTable(nameof(EventClaim), SchemaNames.Progression);
             entity.HasKey(c => c.Key);
             entity.Property(c => c.Key).HasMaxLength(128);
+        });
+        modelBuilder.Entity<VipPeriod>(entity =>
+        {
+            entity.ToTable(nameof(VipPeriod), SchemaNames.Progression);
+            entity.HasKey(p => p.Source);
+            entity.Property(p => p.Source).HasMaxLength(128);
+            entity.HasIndex(p => p.AccountId);
         });
     }
 }
