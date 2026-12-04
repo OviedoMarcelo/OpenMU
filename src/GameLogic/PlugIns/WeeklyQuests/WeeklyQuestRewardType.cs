@@ -45,4 +45,10 @@ public enum WeeklyQuestRewardType
     /// </summary>
     [Display(Name = "Pieza cosmética")]
     CosmeticPiece,
+
+    /// <summary>
+    /// Cyber Coins (points of the cash shop), which are added to the account.
+    /// </summary>
+    [Display(Name = "Cyber Coins")]
+    CyberCoins,
 }

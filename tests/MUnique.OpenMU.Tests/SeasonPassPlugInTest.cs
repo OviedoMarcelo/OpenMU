@@ -10,11 +10,14 @@ using MUnique.OpenMU.DataModel.Configuration;
 using MUnique.OpenMU.GameLogic;
 using MUnique.OpenMU.GameLogic.Attributes;
 using MUnique.OpenMU.GameLogic.NPC;
+using MUnique.OpenMU.GameLogic.PlugIns;
+using MUnique.OpenMU.GameLogic.PlugIns.CashShop;
 using MUnique.OpenMU.GameLogic.PlugIns.SeasonPass;
 using MUnique.OpenMU.GameLogic.PlugIns.WeeklyQuests;
 using MUnique.OpenMU.GameLogic.Views;
 using MUnique.OpenMU.Interfaces;
 using MUnique.OpenMU.Persistence;
+using MUnique.OpenMU.Persistence.CashShop;
 using MUnique.OpenMU.Persistence.Progression;
 using MonsterDefinition = MUnique.OpenMU.Persistence.BasicModel.MonsterDefinition;
 
@@ -81,6 +84,29 @@ public class SeasonPassPlugInTest
         var overview = await plugIn.GetOverviewAsync(player).ConfigureAwait(false);
         Assert.That(overview!.Levels.Take(2).All(l => l.IsFreeClaimed && l.IsPremiumClaimed), Is.True);
         Assert.That(overview.ClaimableCount, Is.EqualTo(0));
+    }
+
+    /// <summary>
+    /// Tests that the Cyber Coins of a level are added to the account once, and that the level stays claimable
+    /// while the cash shop isn't active.
+    /// </summary>
+    [Test]
+    public async Task CyberCoinsAreAddedToTheAccountAsync()
+    {
+        var player = await CreatePlayerAsync().ConfigureAwait(false);
+        var plugIn = CreatePlugIn(new InMemoryProgressionRepository());
+        plugIn.Configuration!.Seasons.Single().Levels.First().FreeRewards.Add(new WeeklyQuestReward { RewardType = WeeklyQuestRewardType.CyberCoins, Amount = 20 });
+        await AddLevelsAsync(plugIn, player, 1).ConfigureAwait(false);
+
+        Assert.That(await plugIn.ClaimAsync(player).ConfigureAwait(false), Is.EqualTo(0), "Without cash shop, nothing is given.");
+        Assert.That(player.Money, Is.EqualTo(0));
+
+        var repository = new InMemoryCashShopRepository();
+        player.GameContext.PlugInManager.RegisterPlugInAtPlugInPoint<IPlayerStateChangedPlugIn>(new CashShopPlugIn(repository));
+        Assert.That(await plugIn.ClaimAsync(player).ConfigureAwait(false), Is.EqualTo(1));
+        Assert.That(await plugIn.ClaimAsync(player).ConfigureAwait(false), Is.EqualTo(0));
+        Assert.That(await repository.GetPointsAsync(player.Account!.GetId()).ConfigureAwait(false), Is.EqualTo(20));
+        Assert.That(player.Money, Is.EqualTo(1000));
     }
 
     /// <summary>
