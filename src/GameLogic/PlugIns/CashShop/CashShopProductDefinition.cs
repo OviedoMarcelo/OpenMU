@@ -56,7 +56,7 @@ public class CashShopProductDefinition
     /// <summary>
     /// Gets or sets what the player gets: the item, or its skin.
     /// </summary>
-    [Display(Name = "Tipo", Description = "Ítem: va al inventario. Skin: el personaje desbloquea la skin del ítem (de una pieza de armadura, el set entero); tiene que existir en Skins.")]
+    [Display(Name = "Tipo", Description = "Ítem: va al inventario. Skin: el personaje desbloquea la skin del ítem (de una pieza de armadura, el set entero); tiene que existir en Skins. VIP: la cuenta es VIP por los días de \"Días de VIP\" (el ítem es solo la imagen en la tienda); se activa al comprarlo.")]
     public CashShopProductType Type { get; set; }
 
     /// <summary>
@@ -119,4 +119,11 @@ public class CashShopProductDefinition
     [Display(Name = "Precio")]
     [Range(1, int.MaxValue)]
     public int Price { get; set; } = 100;
+
+    /// <summary>
+    /// Gets or sets the days of VIP which a product of the type <see cref="CashShopProductType.Vip"/> gives.
+    /// </summary>
+    [Display(Name = "Días de VIP", Description = "Solo para productos de tipo VIP. Comprar de nuevo suma los días al VIP que queda.")]
+    [Range(1, 365)]
+    public int VipDays { get; set; } = 30;
 }

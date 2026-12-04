@@ -15,13 +15,13 @@ public class WeeklyQuestReward
     /// <summary>
     /// Gets or sets the type of the reward.
     /// </summary>
-    [Display(Name = "Tipo", Description = "\"Puntos del pase\" solo vale en las quests: reemplaza los puntos por defecto del pase para el período de la quest.")]
+    [Display(Name = "Tipo", Description = "\"Puntos del pase\" solo vale en las quests: reemplaza los puntos por defecto del pase para el período de la quest. \"Cyber Coins\" se suman a la cuenta: en las quests y los logros de personaje se dan por cada personaje que los complete.")]
     public WeeklyQuestRewardType RewardType { get; set; }
 
     /// <summary>
     /// Gets or sets the amount: zen or experience points, or the number of items.
     /// </summary>
-    [Display(Name = "Cantidad", Description = "Zen, puntos de experiencia, cantidad de items o puntos del pase.")]
+    [Display(Name = "Cantidad", Description = "Zen, puntos de experiencia, cantidad de items, puntos del pase o Cyber Coins.")]
     [Range(1, int.MaxValue)]
     public int Amount { get; set; } = 1;
 
@@ -90,6 +90,7 @@ public class WeeklyQuestReward
             WeeklyQuestRewardType.MasterExperience => $"{this.Amount.ToString("N0", culture)} Master EXP",
             WeeklyQuestRewardType.SeasonPoints => $"{this.Amount.ToString("N0", culture)} puntos del pase",
             WeeklyQuestRewardType.CosmeticPiece => $"Pieza cosmética #{this.CosmeticPieceNumber}",
+            WeeklyQuestRewardType.CyberCoins => $"{this.Amount.ToString("N0", culture)} Cyber Coins",
             _ => this.Amount.ToString("N0", culture),
         };
     }

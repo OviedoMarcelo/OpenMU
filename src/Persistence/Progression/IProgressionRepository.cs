@@ -188,4 +188,23 @@ public interface IProgressionRepository
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns><c>true</c>, if all claims have been added; <c>false</c>, if one of the keys had already been claimed.</returns>
     ValueTask<bool> TryAddEventClaimsAsync(IReadOnlyCollection<EventClaim> claims, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets when the VIP of an account ends.
+    /// </summary>
+    /// <param name="accountId">The identifier of the account.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The end (UTC) of the last VIP period; <c>null</c>, if the account never was VIP.</returns>
+    ValueTask<DateTime?> GetVipEndAsync(Guid accountId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Extends the VIP of an account: the new period starts when the current one ends, or now if it ended already.
+    /// </summary>
+    /// <param name="accountId">The identifier of the account.</param>
+    /// <param name="duration">The duration of the new period.</param>
+    /// <param name="source">What the period comes from, e.g. "cashshop:123". Each source gives a period only once.</param>
+    /// <param name="nowUtc">The current point in time (UTC).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The new end of the VIP (UTC); <c>null</c>, if the source gave its period already.</returns>
+    ValueTask<DateTime?> ExtendVipAsync(Guid accountId, TimeSpan duration, string source, DateTime nowUtc, CancellationToken cancellationToken = default);
 }

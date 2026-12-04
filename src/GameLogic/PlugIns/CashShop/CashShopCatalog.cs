@@ -220,6 +220,11 @@ public sealed class CashShopCatalog
     private static IReadOnlyList<CashShopVariant> CreateVariants(CashShopProductDefinition product, ItemDefinition item, string name)
     {
         var firstPriceSeq = (product.Number * 100) + 1;
+        if (product.Type == CashShopProductType.Vip)
+        {
+            return [new CashShopVariant(firstPriceSeq, name, product.Price, new CashShopItemSpec(item, 0, 1, false, false, 0, 0, VipDays: Math.Max(1, product.VipDays)))];
+        }
+
         if (product.Type == CashShopProductType.Skin)
         {
             return [new CashShopVariant(firstPriceSeq, name, product.Price, new CashShopItemSpec(item, 0, 1, false, false, 0, 0, IsSkin: true))];
@@ -264,6 +269,11 @@ public sealed class CashShopCatalog
         if (product.Type == CashShopProductType.Skin)
         {
             return "Desbloquea la skin en el personaje con el que la canjees. No ocupa lugar en el inventario.";
+        }
+
+        if (product.Type == CashShopProductType.Vip)
+        {
+            return $"Tu cuenta es VIP por {Math.Max(1, product.VipDays)} días: se activa al comprarlo y se suma al VIP que te quede. Escribí /vip para ver los beneficios.";
         }
 
         var parts = new List<string>();

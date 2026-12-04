@@ -438,6 +438,52 @@ public sealed class ProgressionRepository : IProgressionRepository, IDisposable
         return true;
     }
 
+    /// <inheritdoc />
+    public async ValueTask<DateTime?> GetVipEndAsync(Guid accountId, CancellationToken cancellationToken = default)
+    {
+        await this.EnsureAvailableStorageAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var context = new ProgressionContext();
+        return await context.VipPeriods
+            .Where(p => p.AccountId == accountId)
+            .MaxAsync(p => (DateTime?)p.EndsAt, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<DateTime?> ExtendVipAsync(Guid accountId, TimeSpan duration, string source, DateTime nowUtc, CancellationToken cancellationToken = default)
+    {
+        await this.EnsureAvailableStorageAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var context = new ProgressionContext();
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+
+        // Two periods of the same account are added one after the other, so that both count.
+        var lockKey = accountId.ToString();
+        await context.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({lockKey}))", cancellationToken).ConfigureAwait(false);
+        var currentEnd = await context.VipPeriods
+            .Where(p => p.AccountId == accountId)
+            .MaxAsync(p => (DateTime?)p.EndsAt, cancellationToken)
+            .ConfigureAwait(false);
+        var start = currentEnd is { } end && end > nowUtc ? end : nowUtc;
+        var newEnd = start + duration;
+        var added = await context.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            INSERT INTO progression."VipPeriod" ("Source", "AccountId", "StartsAt", "EndsAt", "CreatedAt")
+            VALUES ({source}, {accountId}, {start}, {newEnd}, {nowUtc})
+            ON CONFLICT DO NOTHING
+            """,
+            cancellationToken).ConfigureAwait(false);
+        if (added == 0)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return null;
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return newEnd;
+    }
+
     private async ValueTask EnsureAvailableStorageAsync(CancellationToken cancellationToken)
     {
         if (this._isStorageReady)

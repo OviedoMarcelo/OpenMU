@@ -5,8 +5,10 @@
 namespace MUnique.OpenMU.GameLogic.PlugIns.WeeklyQuests;
 
 using MUnique.OpenMU.DataModel.Configuration.Items;
+using MUnique.OpenMU.GameLogic.PlugIns.CashShop;
 using MUnique.OpenMU.GameLogic.PlugIns.Cosmetics;
 using MUnique.OpenMU.GameLogic.Views.Inventory;
+using MUnique.OpenMU.Persistence;
 
 /// <summary>
 /// Hands out the rewards of a <see cref="WeeklyQuestDefinition"/>.
@@ -17,6 +19,11 @@ using MUnique.OpenMU.GameLogic.Views.Inventory;
 /// </remarks>
 public static class WeeklyQuestRewarder
 {
+    /// <summary>
+    /// The reason of the cash shop transactions of the Cyber Coins which are given as rewards.
+    /// </summary>
+    public const string CyberCoinsReason = "reward";
+
     /// <summary>
     /// Tries to give all rewards of the quest to the player.
     /// </summary>
@@ -50,6 +57,22 @@ public static class WeeklyQuestRewarder
             return false;
         }
 
+        var cyberCoins = rewards
+            .Where(r => r.RewardType == WeeklyQuestRewardType.CyberCoins)
+            .Sum(r => (long)r.Amount);
+        CashShopPlugIn? cashShop = null;
+        var accountId = Guid.Empty;
+        if (cyberCoins > 0)
+        {
+            cashShop = CashShopPlugIn.GetActivePlugIn(player.GameContext);
+            accountId = player.Account?.GetId() ?? Guid.Empty;
+            if (cashShop is null || accountId == Guid.Empty)
+            {
+                player.Logger.LogWarning("{source} has Cyber Coins as reward, but the cash shop isn't active.", sourceId);
+                return false;
+            }
+        }
+
         var addedItems = new List<Item>();
         foreach (var reward in rewards.Where(r => r.RewardType == WeeklyQuestRewardType.Item))
         {
@@ -71,6 +94,15 @@ public static class WeeklyQuestRewarder
 
                 addedItems.Add(item);
             }
+        }
+
+        // The coins are added before anything else which can't be taken back, so that nothing is given when it fails.
+        if (cyberCoins > 0
+            && await cashShop!.AddPointsAsync(player.GameContext, accountId, cyberCoins, CyberCoinsReason, sourceId).ConfigureAwait(false) is null)
+        {
+            player.Logger.LogWarning("{source}: the Cyber Coins couldn't be added to account {accountId}.", sourceId, accountId);
+            await RollbackAsync(player, addedItems).ConfigureAwait(false);
+            return false;
         }
 
         foreach (var item in addedItems)
@@ -97,7 +129,7 @@ public static class WeeklyQuestRewarder
                     await GiveCosmeticPieceAsync(player, reward, sourceId).ConfigureAwait(false);
                     break;
                 default:
-                    // Items and money are handled above. The points of the season pass are given by the
+                    // Items, money and Cyber Coins are handled above. The points of the season pass are given by the
                     // season pass when the quest is completed (see WeeklyQuestDefinition.GetSeasonPoints).
                     break;
             }
