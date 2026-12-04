@@ -47,6 +47,11 @@ public class ItemPriceCalculator
         { 15, 365 },
     };
 
+    /// <summary>
+    /// The price a merchant pays for one of the jewels with a fixed selling price.
+    /// </summary>
+    private const long JewelSellingPrice = 300_000;
+
     private static readonly IDictionary<int, long> SpecialItemOldValueDictionary = new Dictionary<int, long>
     {
         { (int)SpecialItems.Bless, 100_000 },
@@ -328,6 +333,11 @@ public class ItemPriceCalculator
     {
         item.ThrowNotInitializedProperty(item.Definition is null, nameof(item.Definition));
 
+        if (TryGetJewelSellingPrice(item) is { } jewelPrice)
+        {
+            return jewelPrice;
+        }
+
         var sellingPrice = CalculateBuyingPrice(item) / 3;
         if (item.Definition.Group == 14 && item.Definition.Number <= 8)
         {
@@ -422,6 +432,33 @@ public class ItemPriceCalculator
         {
             return this.CalculateFinalBuyingPrice(item);
         }
+    }
+
+    /// <summary>
+    /// Gets the fixed price a merchant pays for a jewel, if the item is one of the jewels
+    /// with a fixed selling price (MU Cyber: the jewels are not a zen source).
+    /// </summary>
+    /// <param name="item">The item.</param>
+    /// <returns>The selling price, or <c>null</c> if the item has no fixed selling price.</returns>
+    /// <remarks>
+    /// The client (ItemValue in ZzzInfomation.cpp) shows the same prices, keep both in sync.
+    /// The Jewel of Chaos keeps its normal price (270k), which is already below this one.
+    /// </remarks>
+    public static long? TryGetJewelSellingPrice(Item item)
+    {
+        if (item.Definition is not { } definition)
+        {
+            return null;
+        }
+
+        return (SpecialItems)GetId(definition.Group, definition.Number) switch
+        {
+            SpecialItems.Bless or SpecialItems.Soul or SpecialItems.Life or SpecialItems.Creation or SpecialItems.Guardian
+                => JewelSellingPrice,
+            SpecialItems.PackedBless or SpecialItems.PackedSoul or SpecialItems.PackedLife or SpecialItems.PackedCreation or SpecialItems.PackedGuardian
+                => (item.Level + 1) * 10 * JewelSellingPrice,
+            _ => null,
+        };
     }
 
     private static int GetId(byte group, int id)
