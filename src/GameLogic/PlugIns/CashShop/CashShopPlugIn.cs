@@ -8,6 +8,7 @@ using System.Runtime.InteropServices;
 using MUnique.OpenMU.DataModel.Configuration.Items;
 using MUnique.OpenMU.DataModel.Entities;
 using MUnique.OpenMU.GameLogic.PlugIns.Cosmetics;
+using MUnique.OpenMU.GameLogic.PlugIns.Vip;
 using MUnique.OpenMU.GameLogic.Views.CashShop;
 using MUnique.OpenMU.GameLogic.Views.Inventory;
 using MUnique.OpenMU.Persistence;
@@ -309,13 +310,23 @@ public class CashShopPlugIn : IPlayerStateChangedPlugIn, ISupportCustomConfigura
             return CashShopBuyResult.NotAvailable;
         }
 
+        // VIP accounts pay less, but not for the VIP itself.
+        var isVip = variant.Item.VipDays > 0;
+        var vip = VipPlugIn.GetActivePlugIn(player.GameContext);
+        if (isVip && vip is null)
+        {
+            await player.ShowBlueMessageAsync("El VIP no está disponible ahora.").ConfigureAwait(false);
+            return CashShopBuyResult.NotAvailable;
+        }
+
+        var price = isVip || vip is null ? variant.Price : vip.GetCashShopPrice(player, variant.Price);
         var item = new CashShopStorageItem
         {
             AccountId = account.GetId(),
             PackageSeq = package.Seq,
             PriceSeq = variant.PriceSeq,
             ProductSeq = package.ProductSeq,
-            Price = variant.Price,
+            Price = price,
             Name = TrimName(package.Variants.Count == 1 ? package.Name : $"{package.Name} ({variant.Name})"),
             ItemGroup = variant.Item.Definition.Group,
             ItemNumber = variant.Item.Definition.Number,
@@ -335,8 +346,8 @@ public class CashShopPlugIn : IPlayerStateChangedPlugIn, ISupportCustomConfigura
             switch (result)
             {
                 case CashShopPurchaseResult.Success:
-                    player.Logger.LogInformation("Account {account} bought \"{item}\" (package {package}, price {price}) for {points} cash shop points, storage item {id}.", account.LoginName, item.Name, package.Seq, variant.PriceSeq, variant.Price, item.Id);
-                    return CashShopBuyResult.Success;
+                    player.Logger.LogInformation("Account {account} bought \"{item}\" (package {package}, price {price}) for {points} cash shop points, storage item {id}.", account.LoginName, item.Name, package.Seq, variant.PriceSeq, price, item.Id);
+                    break;
                 case CashShopPurchaseResult.StorageFull:
                     return CashShopBuyResult.StorageFull;
                 default:
@@ -348,6 +359,27 @@ public class CashShopPlugIn : IPlayerStateChangedPlugIn, ISupportCustomConfigura
             player.Logger.LogError(ex, "Account {account} couldn't buy package {package}, price {price} of the cash shop.", account.LoginName, packageSeq, priceSeq);
             return CashShopBuyResult.Error;
         }
+
+        // The purchase is done: what follows can't make it fail.
+        try
+        {
+            if (price < variant.Price)
+            {
+                await vip!.ShowDiscountAsync(player, price, variant.Price, this.Configuration?.CurrencyName ?? "Cyber Coins").ConfigureAwait(false);
+            }
+
+            if (isVip && player.SelectedCharacter is { } character)
+            {
+                // The VIP starts right away; when it fails, it waits in the storage.
+                await this.TryActivateVipAsync(player, account, character, item, variant.Item.VipDays).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            player.Logger.LogError(ex, "Account {account} bought the storage item {id}, but what follows the purchase failed.", account.LoginName, item.Id);
+        }
+
+        return CashShopBuyResult.Success;
     }
 
     private async ValueTask<CashShopConsumeResult> TryConsumeAsync(Player player, int storageItemId)
@@ -376,6 +408,11 @@ public class CashShopPlugIn : IPlayerStateChangedPlugIn, ISupportCustomConfigura
         if (stored.IsSkin)
         {
             return await this.TryUnlockSkinAsync(player, account, character, stored).ConfigureAwait(false);
+        }
+
+        if (this.GetCatalog(player.GameContext).Catalog.FindVariant(stored.PackageSeq, stored.PriceSeq) is { Variant.Item.VipDays: > 0 and var vipDays })
+        {
+            return await this.TryActivateVipAsync(player, account, character, stored, vipDays).ConfigureAwait(false);
         }
 
         var definition = player.GameContext.Configuration.Items.FirstOrDefault(i => i.Group == stored.ItemGroup && i.Number == stored.ItemNumber);
@@ -425,6 +462,34 @@ public class CashShopPlugIn : IPlayerStateChangedPlugIn, ISupportCustomConfigura
         // The storage item is used already, so the new items must not get lost by a crash.
         await player.SaveProgressAsync().ConfigureAwait(false);
         player.Logger.LogInformation("Character {character} of account {account} got the cash shop storage item {id} \"{item}\".", character.Name, account.LoginName, stored.Id, stored.Name);
+        return CashShopConsumeResult.Success;
+    }
+
+    /// <summary>
+    /// Makes the account VIP for the days of a storage item.
+    /// </summary>
+    private async ValueTask<CashShopConsumeResult> TryActivateVipAsync(Player player, Account account, Character character, CashShopStorageItem stored, int days)
+    {
+        if (VipPlugIn.GetActivePlugIn(player.GameContext) is not { } vip)
+        {
+            await player.ShowBlueMessageAsync("El VIP no está disponible ahora. Queda en el depósito de la tienda.").ConfigureAwait(false);
+            return CashShopConsumeResult.CannotUse;
+        }
+
+        // The item is marked first, so that it can never be used twice.
+        if (!await this.Repository.MarkConsumedAsync(account.GetId(), stored.Id, character.Id).ConfigureAwait(false))
+        {
+            return CashShopConsumeResult.NotFound;
+        }
+
+        if (await vip.ExtendAsync(player, days, $"cashshop:{stored.Id}").ConfigureAwait(false) is null)
+        {
+            await this.Repository.UnmarkConsumedAsync(account.GetId(), stored.Id).ConfigureAwait(false);
+            await player.ShowBlueMessageAsync("No pudimos activar el VIP. Queda en el depósito de la tienda: probá de nuevo en un rato.").ConfigureAwait(false);
+            return CashShopConsumeResult.Error;
+        }
+
+        player.Logger.LogInformation("Character {character} of account {account} activated {days} days of VIP with the cash shop storage item {id}.", character.Name, account.LoginName, days, stored.Id);
         return CashShopConsumeResult.Success;
     }
 

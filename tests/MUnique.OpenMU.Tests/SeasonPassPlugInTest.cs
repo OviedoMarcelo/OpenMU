@@ -13,6 +13,7 @@ using MUnique.OpenMU.GameLogic.NPC;
 using MUnique.OpenMU.GameLogic.PlugIns;
 using MUnique.OpenMU.GameLogic.PlugIns.CashShop;
 using MUnique.OpenMU.GameLogic.PlugIns.SeasonPass;
+using MUnique.OpenMU.GameLogic.PlugIns.Vip;
 using MUnique.OpenMU.GameLogic.PlugIns.WeeklyQuests;
 using MUnique.OpenMU.GameLogic.Views;
 using MUnique.OpenMU.Interfaces;
@@ -107,6 +108,29 @@ public class SeasonPassPlugInTest
         Assert.That(await plugIn.ClaimAsync(player).ConfigureAwait(false), Is.EqualTo(0));
         Assert.That(await repository.GetPointsAsync(player.Account!.GetId()).ConfigureAwait(false), Is.EqualTo(20));
         Assert.That(player.Money, Is.EqualTo(1000));
+    }
+
+    /// <summary>
+    /// Tests that a VIP account gets the premium rewards while it's VIP, and keeps the claimed ones when it ends.
+    /// </summary>
+    [Test]
+    public async Task VipGetsThePremiumRewardsAsync()
+    {
+        var player = await CreatePlayerAsync().ConfigureAwait(false);
+        var plugIn = CreatePlugIn(new InMemoryProgressionRepository());
+        var now = DateTime.UtcNow;
+        var vip = new VipPlugIn(new InMemoryProgressionRepository()) { Configuration = new VipConfiguration(), UtcNow = () => now };
+        player.GameContext.PlugInManager.RegisterPlugInAtPlugInPoint<IPlayerStateChangedPlugIn>(vip);
+        await AddLevelsAsync(plugIn, player, 1).ConfigureAwait(false);
+        await vip.ExtendAsync(player, 30, "test").ConfigureAwait(false);
+
+        Assert.That(await plugIn.ClaimAsync(player).ConfigureAwait(false), Is.EqualTo(2));
+        Assert.That(player.Money, Is.EqualTo(1000 + 10_000));
+
+        now = now.AddDays(31);
+        await AddLevelsAsync(plugIn, player, 1).ConfigureAwait(false);
+        Assert.That(await plugIn.ClaimAsync(player).ConfigureAwait(false), Is.EqualTo(1), "Only the free rewards after the VIP ended.");
+        Assert.That(player.Money, Is.EqualTo(11_000 + 2000));
     }
 
     /// <summary>

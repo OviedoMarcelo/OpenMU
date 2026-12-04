@@ -21,4 +21,10 @@ public enum CashShopProductType
     /// </summary>
     [Display(Name = "Skin")]
     Skin,
+
+    /// <summary>
+    /// The account becomes VIP for some days (see <see cref="Vip.VipPlugIn"/>); the item is only the picture in the shop.
+    /// </summary>
+    [Display(Name = "VIP")]
+    Vip,
 }

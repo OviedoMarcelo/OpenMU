@@ -8,6 +8,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using MUnique.OpenMU.GameLogic.MiniGames;
 using MUnique.OpenMU.GameLogic.NPC;
+using MUnique.OpenMU.GameLogic.PlugIns.Vip;
 using MUnique.OpenMU.GameLogic.PlugIns.WeeklyQuests;
 using MUnique.OpenMU.GameLogic.Views;
 using MUnique.OpenMU.Interfaces;
@@ -317,6 +318,12 @@ public class SeasonPassPlugIn :
             return null;
         }
 
+        if (VipPlugIn.GetActivePlugIn(player.GameContext) is { } vip)
+        {
+            // Loads the VIP, if it's not known yet, because it can include the premium rewards.
+            await vip.GetEndAsync(player).ConfigureAwait(false);
+        }
+
         int claimed;
         using (await state.Lock.LockAsync().ConfigureAwait(false))
         {
@@ -502,7 +509,7 @@ public class SeasonPassPlugIn :
             .Select(l => new SeasonPassLevelEntry(l, state.Claims.Contains((l.Level, false)), state.Claims.Contains((l.Level, true))))
             .ToList();
         var endUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(season.End, DateTimeKind.Unspecified), player.GameContext.ServerTimeZone);
-        var isPremium = state.IsPremium && this.Configuration?.PremiumEnabled is true;
+        var isPremium = this.HasPremium(player, state) && this.Configuration?.PremiumEnabled is true;
         return new SeasonPassOverview(season, state.Experience, season.GetLevel(state.Experience), isPremium, endUtc, levels);
     }
 
@@ -593,6 +600,14 @@ public class SeasonPassPlugIn :
         return (experience, showCapReached);
     }
 
+    /// <summary>
+    /// Determines whether the account gets the premium rewards: with the premium pass of the season, or while it's VIP.
+    /// </summary>
+    private bool HasPremium(Player player, SeasonPassPlayerState state)
+    {
+        return state.IsPremium || VipPlugIn.HasSeasonPassPremium(player);
+    }
+
     private async ValueTask<int> ClaimReachedLevelsAsync(Player player, SeasonPassPlayerState state, SeasonPassConfiguration configuration, SeasonDefinition season)
     {
         var claimed = 0;
@@ -601,7 +616,7 @@ public class SeasonPassPlugIn :
         {
             foreach (var isPremium in new[] { false, true })
             {
-                if ((isPremium && !(state.IsPremium && configuration.PremiumEnabled)) || state.Claims.Contains((entry.Level.Level, isPremium)))
+                if ((isPremium && !(this.HasPremium(player, state) && configuration.PremiumEnabled)) || state.Claims.Contains((entry.Level.Level, isPremium)))
                 {
                     continue;
                 }
