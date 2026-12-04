@@ -369,7 +369,47 @@ public class ItemPriceCalculatorTest
         this.CheckPrice(id, dropLevel, maxDurability, heigth, width, 0, 0, level, price, true, true, skill);
     }
 
-    private void CheckPrice(byte id, byte dropLevel, byte maxDurability, byte height, byte width, byte group, int value, byte level, long price, bool luck = false, bool option = false, bool skill = false)
+    /// <summary>
+    /// Tests the fixed selling prices of the jewels: 300k a jewel, also inside a bundle.
+    /// The Jewel of Chaos keeps its normal price.
+    /// </summary>
+    /// <param name="group">The group of the item.</param>
+    /// <param name="number">The number of the item.</param>
+    /// <param name="level">The level, which is the bundle size for bundles.</param>
+    /// <param name="price">The expected selling price.</param>
+    [TestCase(14, 13, 0, 300_000)] // Bless
+    [TestCase(14, 14, 0, 300_000)] // Soul
+    [TestCase(14, 16, 0, 300_000)] // Life
+    [TestCase(14, 22, 0, 300_000)] // Creation
+    [TestCase(14, 31, 0, 300_000)] // Guardian
+    [TestCase(12, 30, 0, 3_000_000)] // Bundle of 10 Bless
+    [TestCase(12, 31, 2, 9_000_000)] // Bundle of 30 Soul
+    [TestCase(12, 15, 0, 270_000)] // Chaos
+    public void JewelSellingPrice(byte group, byte number, byte level, long price)
+    {
+        var itemDefinitionMock = new Mock<ItemDefinition>();
+        itemDefinitionMock.SetupAllProperties();
+        itemDefinitionMock.Setup(d => d.BasePowerUpAttributes).Returns(new List<ItemBasePowerUpDefinition>());
+        var itemDefinition = itemDefinitionMock.Object;
+        itemDefinition.Group = group;
+        itemDefinition.Number = number;
+        itemDefinition.Durability = 1;
+        itemDefinition.Width = 1;
+        itemDefinition.Height = 1;
+
+        var itemMock = new Mock<Item>();
+        itemMock.SetupAllProperties();
+        itemMock.Setup(i => i.ItemOptions).Returns(new List<ItemOptionLink>());
+        itemMock.Setup(i => i.ItemSetGroups).Returns(new List<ItemOfItemSet>());
+        var item = itemMock.Object;
+        item.Definition = itemDefinition;
+        item.Level = level;
+        item.Durability = 1;
+
+        Assert.That(this._calculator.CalculateSellingPrice(item, 1), Is.EqualTo(price));
+    }
+
+    private void CheckPrice(byte id,byte dropLevel, byte maxDurability, byte height, byte width, byte group, int value, byte level, long price, bool luck = false, bool option = false, bool skill = false)
     {
         var itemDefinitionMock = new Mock<ItemDefinition>();
         itemDefinitionMock.SetupAllProperties();
