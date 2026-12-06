@@ -176,6 +176,51 @@ public class StoresForTheRelaunchPlugIn : UpdatePlugInBase
         return changed ? configuration.ToJsonString(IndentedJson) : json;
     }
 
+    /// <summary>
+    /// Determines whether a product of the cash shop, by its serialized type, gives an item (and not a skin or VIP).
+    /// </summary>
+    /// <param name="type">The serialized <see cref="CashShopProductDefinition.Type"/>.</param>
+    /// <returns><c>true</c>, if the product gives an item.</returns>
+    internal static bool IsItemProduct(JsonNode? type)
+    {
+        if (type is null)
+        {
+            return true;
+        }
+
+        var text = type.ToString();
+        return text == "0" || string.Equals(text, nameof(CashShopProductType.Item), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Gets the group and number of the item of a product. A reference to an item definition is its id, which
+    /// contains them (see <c>GuidHelper</c>): 00000080-GGGG-NNNN-0000-000000000000.
+    /// </summary>
+    /// <param name="item">The serialized item definition of the product.</param>
+    /// <returns>The group and number; <c>null</c>, if they can't be read.</returns>
+    internal static (byte Group, short Number)? GetGroupAndNumber(JsonNode? item)
+    {
+        if (item is not JsonObject definition)
+        {
+            return null;
+        }
+
+        if (definition[nameof(ItemDefinition.Group)] is JsonValue group && definition[nameof(ItemDefinition.Number)] is JsonValue number)
+        {
+            return ((byte)group.GetValue<int>(), (short)number.GetValue<int>());
+        }
+
+        const int itemDefinitionTypeId = 0x80;
+        if (Guid.TryParse((definition["$ref"] ?? definition["$id"])?.ToString(), out var id)
+            && id.ToByteArray() is var bytes
+            && BitConverter.ToInt32(bytes, 0) == itemDefinitionTypeId)
+        {
+            return ((byte)BitConverter.ToInt16(bytes, 4), BitConverter.ToInt16(bytes, 6));
+        }
+
+        return null;
+    }
+
     /// <inheritdoc />
     protected override async ValueTask ApplyAsync(IContext context, GameConfiguration gameConfiguration)
     {
@@ -340,44 +385,6 @@ public class StoresForTheRelaunchPlugIn : UpdatePlugInBase
         }
 
         return result;
-    }
-
-    private static bool IsItemProduct(JsonNode? type)
-    {
-        if (type is null)
-        {
-            return true;
-        }
-
-        var text = type.ToString();
-        return text == "0" || string.Equals(text, nameof(CashShopProductType.Item), StringComparison.OrdinalIgnoreCase);
-    }
-
-    /// <summary>
-    /// Gets the group and number of the item of a product. A reference to an item definition is its id, which
-    /// contains them (see <c>GuidHelper</c>): 00000080-GGGG-NNNN-0000-000000000000.
-    /// </summary>
-    private static (byte Group, short Number)? GetGroupAndNumber(JsonNode? item)
-    {
-        if (item is not JsonObject definition)
-        {
-            return null;
-        }
-
-        if (definition[nameof(ItemDefinition.Group)] is JsonValue group && definition[nameof(ItemDefinition.Number)] is JsonValue number)
-        {
-            return ((byte)group.GetValue<int>(), (short)number.GetValue<int>());
-        }
-
-        const int itemDefinitionTypeId = 0x80;
-        if (Guid.TryParse((definition["$ref"] ?? definition["$id"])?.ToString(), out var id)
-            && id.ToByteArray() is var bytes
-            && BitConverter.ToInt32(bytes, 0) == itemDefinitionTypeId)
-        {
-            return ((byte)BitConverter.ToInt16(bytes, 4), BitConverter.ToInt16(bytes, 6));
-        }
-
-        return null;
     }
 
     private static bool AddOption(IContext context, Item item, ItemOptionType optionType, int level)
