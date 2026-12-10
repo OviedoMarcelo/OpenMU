@@ -145,7 +145,8 @@ public sealed class CashShopCatalog
     }
 
     /// <summary>
-    /// Gets a short Spanish name of an excellent option.
+    /// Gets the Spanish name of an excellent option. The shop of the client shows each chosen option on its own line,
+    /// about 22 characters wide, so the names stay below that.
     /// </summary>
     /// <param name="option">The option.</param>
     /// <returns>The name.</returns>
@@ -156,17 +157,17 @@ public sealed class CashShopCatalog
 
         if (Is(Stats.ManaAfterMonsterKillMultiplier))
         {
-            return "Maná al matar";
+            return "Recupera maná al matar";
         }
 
         if (Is(Stats.HealthAfterMonsterKillMultiplier))
         {
-            return "Vida al matar";
+            return "Recupera vida al matar";
         }
 
         if (Is(Stats.AttackSpeedAny))
         {
-            return "Velocidad +7";
+            return "Vel. de ataque +7";
         }
 
         if (Is(Stats.PhysicalBaseDmgIncrease) || Is(Stats.WizardryBaseDmgIncrease))
@@ -181,37 +182,37 @@ public sealed class CashShopCatalog
 
         if (Is(Stats.ExcellentDamageChance))
         {
-            return "Daño exc. +10%";
+            return "Daño excelente +10%";
         }
 
         if (Is(Stats.MoneyAmountRate))
         {
-            return "Zen +40%";
+            return "Zen al matar +40%";
         }
 
         if (Is(Stats.DefenseRatePvm))
         {
-            return "Éxito def. +10%";
+            return "Éxito de defensa +10%";
         }
 
         if (Is(Stats.DamageReflection))
         {
-            return "Refleja 5%";
+            return "Refleja 5% del daño";
         }
 
         if (Is(Stats.ArmorDamageDecrease))
         {
-            return "Reduce daño 4%";
+            return "Reduce el daño 4%";
         }
 
         if (Is(Stats.MaximumMana))
         {
-            return "Maná +4%";
+            return "Maná máximo +4%";
         }
 
         if (Is(Stats.MaximumHealth))
         {
-            return "Vida +4%";
+            return "Vida máxima +4%";
         }
 
         return $"Opción {option.Number}";

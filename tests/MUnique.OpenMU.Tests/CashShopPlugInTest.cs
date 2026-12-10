@@ -443,6 +443,31 @@ public class CashShopPlugInTest
         return configuration;
     }
 
+    /// <summary>
+    /// Tests that the excellent options of the weapons and armor of season 6 have a name of their own, which fits on a
+    /// line of the window where the player chooses them (about 22 characters).
+    /// </summary>
+    [Test]
+    public async Task ExcellentOptionsHaveNamesWhichFitAsync()
+    {
+        var contextProvider = new MUnique.OpenMU.Persistence.InMemory.InMemoryPersistenceContextProvider();
+        var dataInitialization = new MUnique.OpenMU.Persistence.Initialization.VersionSeasonSix.DataInitialization(contextProvider, new Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory());
+        await dataInitialization.CreateInitialDataAsync(1, true).ConfigureAwait(false);
+        using var context = contextProvider.CreateNewContext();
+        var gameConfiguration = (await context.GetAsync<DataModel.Configuration.GameConfiguration>().ConfigureAwait(false)).First();
+
+        var names = gameConfiguration.Items
+            .Where(i => i.Group <= 11)
+            .SelectMany(CashShopCatalog.GetExcellentOptions)
+            .Select(CashShopCatalog.GetExcellentOptionName)
+            .Distinct()
+            .ToList();
+
+        Assert.That(names, Has.Count.GreaterThanOrEqualTo(12));
+        Assert.That(names.Where(n => n.StartsWith("Opción", StringComparison.Ordinal)), Is.Empty);
+        Assert.That(names.Where(n => n.Length > 22), Is.Empty);
+    }
+
     private static CashShopPlugIn CreatePlugIn(ICashShopRepository repository)
     {
         return new CashShopPlugIn(repository) { Configuration = CreateConfiguration() };
